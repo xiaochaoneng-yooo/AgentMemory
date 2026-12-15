@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>共享记忆 · AgentMemory</title><link rel="stylesheet" href="/panel.css">
+<script defer src="/lucide.min.js"></script><script defer src="/panel.js"></script></head>
+<body>
+<header><div><i data-lucide="layers-3"></i>AgentMemory<span id="mode">本机连接中</span></div></header>
+<main>
+  <section><h1>共享记忆</h1><button id="refresh" aria-label="刷新" title="刷新"><i data-lucide="refresh-cw"></i></button></section>
+  <nav aria-label="记忆分类"><button>生效中 <b></b></button><button>待确认 <b></b></button><button>已过期 <b></b></button><button>后台任务</button></nav>
+  <section id="tools"><label class="search"><i data-lucide="search"></i><input type="search" id="query" aria-label="搜索" placeholder="搜索名称或内容"></label>
+    <select id="filter" aria-label="来源"><option value="">全部来源</option></select></section>
+  <p id="message" role="status"></p><div id="list"></div>
+</main>
+<dialog><form><section><h2></h2><button type="button" id="cancel" title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></section>
+  <h3></h3><aside></aside><div id="fields">
+    <label>记忆内容<textarea id="value" rows="3" maxlength="240" required></textarea></label>
+    <label>重要性 <output></output><input type="range" min="1" max="5" id="importance"></label>
+    <label>到期时间（留空为长期）<span class="date"><input type="datetime-local" id="until" step="1"><button id="clear" type="button" title="清除到期时间" aria-label="清除到期时间"><i data-lucide="calendar-x"></i></button></span></label>
+  </div><p id="error" role="alert"></p><footer><button type="button" id="back">取消</button><button id="submit" type="submit"></button></footer>
+</form></dialog></body></html>

@@ -1,0 +1,20 @@
+{
+  "name": "local-agent-memory",
+  "version": "0.1.0-beta.1",
+  "description": "Local shared preferences for MCP clients, with optional Chinese semantic retrieval",
+  "engines": {"node": ">=24.2.0"},
+  "scripts": {
+    "start": "node server.mjs --compact",
+    "panel": "node panel.mjs",
+    "preview": "node panel.mjs --preview",
+    "config": "node scripts/config.mjs",
+    "test": "node demo.mjs && node auto-test.mjs && node agent-test.mjs && node audit/system.mjs",
+    "setup:semantic": "npm ci --prefix engine --omit=optional --ignore-scripts --no-audit --no-fund && node scripts/models.mjs bge",
+    "setup:full": "npm ci --prefix engine --ignore-scripts --no-audit --no-fund && node scripts/models.mjs full",
+    "test:semantic": "node audit/retrieval.mjs && node audit/retrieval.mjs holdout",
+    "test:full": "npm test && npm run test:semantic && node compact-test.mjs && node semantic-test.mjs && node management-test.mjs"
+  },
+  "private": true,
+  "type": "module",
+  "dependencies": { "@modelcontextprotocol/sdk": "1.32.2", "zod": "^4.0.0" }
+}

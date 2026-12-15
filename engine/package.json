@@ -1,0 +1,13 @@
+{
+  "name": "agent-memory-local-engine",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@huggingface/tokenizers": "0.2.0",
+    "onnxruntime-node": "1.22.0"
+  },
+  "optionalDependencies": {
+    "node-llama-cpp": "3.22.4",
+    "@node-llama-cpp/win-x64-vulkan": "3.22.4"
+  }
+}

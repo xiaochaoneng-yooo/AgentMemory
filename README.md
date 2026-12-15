@@ -1,0 +1,54 @@
+# AgentMemory
+
+**Local shared preferences for MCP clients · v0.1.0-beta.1** | [简体中文](README.zh-CN.md)
+
+Keep reusable preferences in a local SQLite database. One client can propose “lead with the conclusion, except for retrospectives”; after review, another client using the same installation can retrieve it. Project notes stay separate. The optional semantic engine and panel are Chinese-first.
+
+## Try without models
+
+Start with a fresh folder on Windows x64 and Node.js 24.2+ with npm. Run `setup.cmd` in a terminal, or:
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+npm run preview
+```
+
+Visit `http://127.0.0.1:17864` for fictional in-memory examples. Stop with Ctrl+C. `npm run panel` uses the real shared database at port 17863. Neither command configures an agent. Other operating systems have not been verified.
+
+## Use from an agent
+
+Run `node scripts/config.mjs` to print a local stdio configuration. Merge its **one server** into a trusted client's configuration; do not replace the whole file. For clients with separate fields, use the printed command and argument list. Use the same installation directory in every client. Never publish this machine-specific output.
+
+The compact server exposes `memory`. Example arguments:
+
+```json
+{"action":"recall","query":"汇报格式","limit":3}
+```
+
+| Action | Meaning |
+| --- | --- |
+| `recall` | Query by topic. Up to 3 results by default, `limit` 1–20, `next` becomes `offset`; `detail:true` includes metadata. |
+| `suggest_memory` | Submit `name`, `value` and, for edits, `previous` for human approval. |
+| `remember` | Direct shared write only when authorized. Updating an existing entry requires its previous value. |
+| `forget` | Delete an active entry using `name` and exact `previous`. Manage expired entries in the panel. |
+| `memory_status` | Inspect optional background extraction jobs, optionally by `id`. |
+
+Remove `--compact` for five separate tools and distinct read/write permissions. Do not automatically approve the combined tool. Passing a project directory as the last argument exposes that project's `MEMORY.md` as an additional read-only `project_memory` tool. Do this only in a project-specific configuration, never globally. A connection alone does not guarantee automatic recall or saving.
+
+## Optional local models
+
+| Install after base | Function | Verify |
+| --- | --- | --- |
+| `npm run setup:semantic` | Chinese BGE retrieval on CPU, about 95 MB of weights | `npm run test:semantic` |
+| `npm run setup:full` | BGE plus optional Qwen classification, about 2.6 GB total weights, Windows x64, Vulkan-capable GPU | `npm run test:full` |
+
+These commands replace the engine dependencies. Choose one, stop active services first, and restart afterwards. npm dependencies require additional space. The downloader checks SHA-256 before installing. See [third-party notices](THIRD_PARTY.md) for model origins and offline filenames. The main model proposes complex preferences by default; local extraction is opt-in. GPU scheduling requires `nvidia-smi`. The first large semantic search may be slow. The optional Chinese `UserPromptSubmit` adapter is described in [the Chinese guide](README.zh-CN.md#自动化与边界); no hook is installed automatically.
+
+## Data boundaries
+
+- `data/preferences.sqlite` is plaintext. All clients of the same server installation can read and change shared preferences. The local panel has no login. Do not expose it on a network.
+- Store only non-sensitive, reusable preferences. Filters are not a guarantee. A client can send recalled data to its model provider. Deletion does not erase chat history. Never store credentials, transcripts or project-specific content.
+- Run tests serially. They use synthetic records in `demo/`, `audit-run/` or memory. Do not repurpose test directories for personal data. Do not commit databases, models, generated config or personal notes.
+
+**Release status:** local beta candidate. No license for the original project code has been selected yet. Third-party rights remain with their respective owners.
