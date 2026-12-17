@@ -2,6 +2,29 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+export const partSize=1000, maxMemory=10000;
+// Keep a single canonical value for compare-and-swap and approval. Derive ordered,
+// lossless parts for delivery and indexing, never independent editable fragments.
+export function memoryParts(text,size=partSize){
+  if(text.length<=size)return [text];
+  const chars=Array.from(text),parts=[];
+  for(let start=0;start<chars.length;){
+    let end=Math.min(start+size,chars.length);
+    if(end<chars.length){
+      for(let i=end;i>start+size/2;i--){
+        if(/[。！？；!?;]/u.test(chars[i-1]) || (chars[i-1]==='.' && /\s/.test(chars[i]))){end=i;break;}
+      }
+    }
+    parts.push(chars.slice(start,end).join(''));
+    start=end;
+  }
+  return parts;
+}
+
+export const validMemory=value=>value.length<=maxMemory*2 && value.isWellFormed() &&
+  !value.includes('\0') && Array.from(value).length<=maxMemory;
+export const lengthHint=`每段 ${partSize} 字符，超长自动分段，单次最多 ${maxMemory} 字符`;
+
 export const sensitive = /密码|密钥|令牌|口令|私钥|password|secret|token|bearer|api[ _-]?key|private key|[a-z0-9_-]{32,}|[a-z]:[\\/]|https?:\/\//i;
 export function openStore() {
   const dir = join(import.meta.dirname, process.env.AGENT_MEMORY_DEMO === '1' ? 'demo' :
@@ -85,6 +108,20 @@ export function initStore(db) {
       sent INTEGER NOT NULL, PRIMARY KEY(session,name)
     );
     CREATE INDEX IF NOT EXISTS delivery_age ON delivered(sent);
+    CREATE TABLE IF NOT EXISTS draft_info (
+      id INTEGER PRIMARY KEY REFERENCES drafts(id) ON DELETE CASCADE,
+      origin TEXT NOT NULL, session TEXT, prior TEXT REFERENCES preferences(name) ON DELETE SET NULL,
+      priorUpdated TEXT
+    );
+    CREATE TABLE IF NOT EXISTS recall_stats (
+      name TEXT PRIMARY KEY REFERENCES preferences(name) ON DELETE CASCADE,
+      lastHit INTEGER NOT NULL, hits INTEGER NOT NULL, via TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS tracking (id INTEGER PRIMARY KEY, since INTEGER NOT NULL);
+    INSERT OR IGNORE INTO tracking VALUES(1,CAST(unixepoch('subsec')*1000 AS INTEGER));
+    CREATE TRIGGER IF NOT EXISTS reset_hits AFTER UPDATE ON preferences BEGIN
+      DELETE FROM recall_stats WHERE name=old.name;
+    END;
     CREATE TABLE IF NOT EXISTS tags (
       name TEXT PRIMARY KEY REFERENCES preferences(name) ON DELETE CASCADE, topic TEXT NOT NULL,
       peer TEXT REFERENCES preferences(name) ON DELETE CASCADE, relation TEXT NOT NULL
@@ -99,6 +136,16 @@ export function initStore(db) {
 
 export function touch(db){
   db.prepare('UPDATE upkeep SET lastUse=? WHERE id=1').run(Date.now());
+}
+
+// Keep only counters per active preference, never query text or a history of callers.
+export function recordHits(db,rows,via){
+  if(!rows.length)return;
+  const save=db.prepare(`INSERT INTO recall_stats(name,lastHit,hits,via)
+    SELECT name,?,1,? FROM active WHERE name=? AND value=?
+    ON CONFLICT(name) DO UPDATE SET lastHit=excluded.lastHit,hits=hits+1,via=excluded.via`);
+  const now=Date.now();
+  for(const r of rows)save.run(now,via,r.name,r.value);
 }
 
 export function mark(db,name,source,importance,until){

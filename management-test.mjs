@@ -5,7 +5,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {openStore} from './store.mjs';
-import {change,snapshot,preview} from './panel.mjs';
+import {change,snapshot,preview,review} from './panel.mjs';
 import {matches} from './semantic.mjs';
 
 process.env.AGENT_MEMORY_DEMO='1';
@@ -30,7 +30,12 @@ async function remember(text){
   const id=Number(hook(text).match(/任务 (\d+)/)?.[1]);assert.ok(id);
   for(let i=0;i<360;i++){
     const {state}=db.prepare('SELECT state FROM jobs WHERE id=?').get(id);
-    if(state==='saved')return;
+    if(state==='review'){
+      const {id,name,value,updated,source}=snapshot(db).pending[0];
+      assert.equal(source,'model');assert.ok(!(await recall()).some(r=>r.name===name));
+      const result=await review(db,{id,name,value,updated,action:'save',importance:3,until:null});
+      assert.equal(result.status,200);assert.ok(!result.warning);return;
+    }
     assert.ok(['pending','running'].includes(state),state);await delay(200);
   }
   assert.fail('归纳超时');
@@ -38,8 +43,8 @@ async function remember(text){
 const edit=({id,name,value,updated},until=null)=>change(db,{action:'save',id,name,value,updated,importance:5,until});
 try{
   await client.connect(new StdioClientTransport({command:process.execPath,args:[join(import.meta.dirname,'server.mjs')],env:{AGENT_MEMORY_DEMO:'1'}}));
-  await Promise.all([remember('我做周报时习惯先写结论，再列具体数据。'),
-    remember('我写调研报告时也喜欢先写结论，再展开分析过程。')]);
+  await remember('我做周报时习惯先写结论，再列具体数据。');
+  await remember('我写调研报告时也喜欢先写结论，再展开分析过程。');
   const {pending}=snapshot(db);assert.equal(pending.length,1);
   const p=pending[0];assert.match(p.value,/周报/);assert.match(p.value,/调研/);assert.match(p.value,/结论/);
   console.log('本地模型待确认：',p.value);
@@ -54,7 +59,9 @@ try{
   assert.ok(!(await matches(db,p.value)).some(r=>r.name===p.name));
   assert.ok(!hook('聊聊'+p.name).includes(p.value));
   hook('以后回复简洁点');
-  const rule=(await recall()).find(r=>r.name==='回复风格');assert.equal(rule.confidence,90);
+  const draft=snapshot(db).pending.find(r=>r.name==='回复风格');assert.equal(draft.source,'rule');
+  assert.equal(edit(draft),200);
+  const rule=(await recall()).find(r=>r.name==='回复风格');assert.equal(rule.confidence,100);
   assert.equal(edit(rule,Date.now()-1000),200);assert.ok(!hook('你好').includes('简洁'));
   const sim=preview();
   for(const {id,name,updated} of snapshot(sim).pending)assert.equal(change(sim,{id,name,updated,action:'remove'}),200);

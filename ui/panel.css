@@ -1,4 +1,6 @@
 *{box-sizing:border-box} [hidden],p:empty{display:none!important}
+.usage,.flag{display:block;margin-top:5px}.flag{color:#91520b}aside del{background:#ffe5df;color:#852d1f}aside ins{background:#dbf6e6;color:#075b3b;text-decoration:none}aside p{margin:4px 0}nav button{flex:none}
+aside{max-height:24vh;overflow:auto}#length{display:block;margin-top:5px;color:var(--gray)}
 body{margin:0;color:#202c2a;background:#fff;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;--green:#087362;--line:#dfe6e4;--gray:#5c6968}
 header{background:#153d36;color:white}header div,main{width:min(1100px,92%);margin:auto}
 header div,section,nav,.actions,button,.source,.level,.search,footer,.date{display:flex;align-items:center;gap:10px}

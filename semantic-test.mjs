@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {openStore} from './store.mjs';
+import {snapshot,change as approve} from './panel.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -24,13 +25,21 @@ const call=(prompt,session_id='synthetic-travel',noFocus=false)=>{
   console.log(prompt,Math.round((Date.now()-start)/100)/10+'s',context.split('\n').slice(1).join(' '));
   return context;
 };
-async function waitFor(context,expected='saved'){
+async function waitFor(context,expected='review'){
   const id=Number(context.match(/任务 (\d+)/)?.[1]);
   assert.ok(id);
   for(let i=0;i<180;i++){
     const r=await client.callTool({name:'memory_status',arguments:{id}});
     const state=JSON.parse(r.content[0].text).jobs[0].state;
-    if(!['pending','running'].includes(state)) {assert.equal(state,expected);return;}
+    if(!['pending','running'].includes(state)) {
+      assert.equal(state,expected);
+      if(state==='review'){
+        const {id,name,value,updated,previous,source}=snapshot(db).pending[0];
+        assert.equal(source,'model');assert.equal(rows().find(r=>r.name===name)?.value,previous??undefined);
+        assert.equal(approve(db,{id,name,value,updated,action:'save',importance:3,until:null}),200);
+      }
+      return;
+    }
     await delay(200);
   }
   assert.fail('后台任务超时');

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { initStore, mark } from './store.mjs';
+import { preInvocation } from './antigravity.mjs';
+
+const db=new DatabaseSync(':memory:');
+initStore(db);
+const add=db.prepare('INSERT INTO preferences VALUES(?,?,?)');
+add.run('软件开发与修复流程','修复 Bug 时先列计划，写明验收标准','1');
+mark(db,'软件开发与修复流程','manual');
+const event={hookEventName:'PreInvocation',invocationNum:0,conversationId:'test',cwd:'fixture',lastUserInput:'修复一个Bug'};
+const send=(overrides={})=>preInvocation({...event,...overrides},db);
+for(const input of [{invocationNum:1},{hookEventName:'Stop'},{conversationId:''},{rootConversationId:'parent'},
+  {lastUserInput:'不要使用记忆，修复一个Bug'},{lastUserInput:'修复bug但不要做计划'}])assert.deepEqual(await send(input),{});
+const context=x=>x.injectSteps[0].systemMessage.systemMessage;
+const first=context(await send({rootConversationId:'test'}));
+assert.match(first,/先列计划/);
+assert.doesNotMatch(first,/task_plan|check_plan/);
+add.run('插画配色','插画优先松绿色','2');
+mark(db,'插画配色','verified');
+const query={lastUserInput:'插画配色'};
+assert.match(context(await send(query)),/松绿色/);
+assert.deepEqual(await send(query),{});
+assert.match(context(await send({...query,conversationId:'second'})),/松绿色/);
+db.exec("DELETE FROM preferences WHERE name='插画配色'");
+assert.deepEqual(await send({...query,conversationId:'third'}),{});
+assert.match(context(await send({lastUserInput:'以后字幕直接导出'})),/待审核/);
+assert.equal(db.prepare('SELECT count(*) n FROM drafts').get().n,1);
+assert.match(context(await send({lastUserInput:'我习惯汇报先写结论，复盘除外。'})),/新增待审核/);
+assert.equal(db.prepare(`SELECT value FROM drafts WHERE name='汇报结构'`).get().value,'汇报先写结论，复盘除外');
+assert.deepEqual(await send({lastUserInput:'这次汇报先写结论'}),{});
+assert.equal(db.prepare('SELECT count(*) n FROM drafts').get().n,2);
+assert.equal(db.prepare('SELECT count(*) n FROM active').get().n,1);
+db.close();
+console.log('Antigravity: event filtering, opt-out, plan, new preference, dedup, isolation, removal and review passed');

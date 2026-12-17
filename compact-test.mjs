@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import {openStore,touch} from './store.mjs';
+import {snapshot,change,qualityCheck} from './panel.mjs';
 import {organizeOne,startIdle} from './organize.mjs';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -38,7 +39,8 @@ try{
   await memory('project_memory',{},true);await memory('recall',{limit:21},true);
   await memory('recall',{value:'多余参数'},true);await memory('remember',{name:'无正文'},true);
   await memory('remember',{name:'虚构内容',value:'密码字段'},true);
-  for(const value of ['仅此项目使用粉色','这次只用绿色','不要记住此条']){
+  const report=qualityCheck();assert.equal(report.error,undefined);assert.deepEqual(report.failed,[]);
+  for(const value of ['仅此项目使用粉色','这次只用绿色','不要记住此条','我喜欢早上写周报，这条不要写进记忆','别把这段话存入记忆库','别自动记录我的偏好']){
     const args={name:'范围限制',value};
     for(const action of ['remember','suggest_memory']){
       await memory(action,args,true);
@@ -48,6 +50,18 @@ try{
     assert.equal(db.prepare('SELECT count(*) n FROM drafts WHERE name=?').get(args.name).n,0);
   }
   assert.deepEqual(await memory('memory_status'),await call('memory_status'));
+  await memory('remember',{name:'汇报',value:'汇报先写结论，复盘除外'});
+  await memory('remember',{name:'补充要求',value:'汇报和演示需附日期'});
+  await memory('suggest_memory',{name:'结论',value:'汇报先列出结论，复盘除外。'},true);
+  await memory('suggest_memory',{name:'例外测试',value:'汇报先列出结论'});
+  await memory('suggest_memory',{name:'相反要求',value:'汇报不要先写结论，复盘除外'});
+  const audit=snapshot(db);assert.equal(audit.pending.find(r=>r.name==='相反要求').relation,'冲突');
+  for(const {id,name,updated} of audit.pending)assert.equal(change(db,{id,name,updated,action:'remove'}),200);
+  assert.equal(db.prepare('SELECT count(*) n FROM draft_info').get().n,0);
+  assert.equal((await memory('recall',{query:'汇报'})).preferences.length,1);
+  await memory('recall');assert.equal(snapshot(db).memories.find(r=>r.name==='汇报').hits,1);
+  assert.equal(snapshot(db).memories.find(r=>r.name==='补充要求').hits,0);
+  clear();assert.equal(db.prepare('SELECT count(*) n FROM recall_stats').get().n,0);
   const excerpt=await call('project_memory',{query:'分镜'});
   assert.match(excerpt.projectNotes,/换场先交代空间关系；连续动作除外。/);
   assert.doesNotMatch(excerpt.projectNotes,/钢琴|版本号/);
@@ -62,10 +76,12 @@ try{
   assert.equal((await call('recall',{query:name})).preferences[0].value,value);
   const text='看看插画配色';
   assert.match(hook(text),/夜景除外/);assert.equal(hook(text),'');
+  const seen=snapshot(db).memories[0];assert.equal(seen.via,'hook');assert.equal(seen.hits,2);
   assert.match(hook(text,'second'),/夜景除外/);assert.match(hook(text,'fiction','other'),/夜景除外/);
   assert.match(hook('重新加载插画配色'),/夜景除外/);
   db.exec('UPDATE delivered SET sent=0');assert.match(hook(text),/夜景除外/);
   await call('remember',{name,previous:value,value:'优先浅绿，夜景除外'});
+  assert.equal(snapshot(db).memories[0].hits,0);
   assert.match(hook(text),/浅绿/);assert.equal(hook(text),'');
   await memory('forget',{name,previous:'优先浅绿，夜景除外'});
   assert.equal((await call('recall')).preferences.length,0);
@@ -101,8 +117,10 @@ try{
   console.log('通过：项目和临时内容拦截、混合主题、同义配乐、跨轮新增偏好、明确追问。');
   console.log('通过：单工具五项操作、严格参数与原值保护、未审不共享、无关查询过滤、语义换说法及三条上限。');
   clear();assert.equal(db.prepare('SELECT count(*) n FROM delivered').get().n,0);
-  assert.match(hook('以后回复简洁点'),/简洁/);assert.equal(hook('你好'),'');
-  assert.match(hook('以后回复详细点'),/详细/);clear();
+  assert.match(hook('以后回复简洁点'),/新增待审核/);assert.equal(hook('你好'),'');
+  assert.match(hook('以后回复详细点'),/已有待审/);
+  assert.equal(db.prepare('SELECT value FROM drafts').get().value,'回复尽量简洁');
+  assert.equal((await memory('recall')).preferences.length,0);db.exec('DELETE FROM drafts');clear();
   const insert=db.prepare('INSERT INTO preferences VALUES(?,?,?)');
   for(let i=0;i<6;i++)insert.run('虚构主题'+i,'保留第'+i+'条说明，附录除外',new Date(1000+i).toISOString());
   const page=await call('recall');assert.equal(page.preferences.length,3);assert.equal(page.next,3);

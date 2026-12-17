@@ -1,8 +1,14 @@
 # AgentMemory
 
-**Local shared preferences for MCP clients · v0.1.0-beta.1** | [简体中文](README.zh-CN.md)
+**Local shared preferences for MCP clients · v0.1.0-beta.2** | [简体中文](README.zh-CN.md)
 
 Keep reusable preferences in a local SQLite database. One client can propose “lead with the conclusion, except for retrospectives”; after review, another client using the same installation can retrieve it. Project notes stay separate. The optional semantic engine and panel are Chinese-first.
+
+## Upgrading from beta.1
+
+Stop all clients, workers and the panel, then back up the entire old installation. Set up the new version in a fresh folder. Copy the complete old `data/` directory into it without overwriting another database. To reuse verified weights, copy `models/` and run the optional setup again. Check the panel before repointing and restarting your clients. Never run both versions against the same database. Roll back with the original backup.
+
+Automatic suggestions now require review, including quick rules and optional local extraction. Existing records are unchanged. The panel shows diffs, possible conflicts, per-version hits and a 90-day inactivity reminder. See [optional hook examples](HOOKS.md) for Codex and Antigravity.
 
 ## Try without models
 
@@ -36,6 +42,8 @@ The compact server exposes `memory`. Example arguments:
 
 Remove `--compact` for five separate tools and distinct read/write permissions. Do not automatically approve the combined tool. Passing a project directory as the last argument exposes that project's `MEMORY.md` as an additional read-only `project_memory` tool. Do this only in a project-specific configuration, never globally. A connection alone does not guarantee automatic recall or saving.
 
+Single-line values accept up to 10,000 Unicode code points after trimming. Values longer than 1,000 are split in order, preferring sentence boundaries. A match returns the complete preference as one result. `detail:true` also includes ordered `parts` for long values. For edits and deletion pass the full `value` as `previous`. Long reminders use more context; privacy and scope checks still apply.
+
 ## Optional local models
 
 | Install after base | Function | Verify |
@@ -51,4 +59,4 @@ These commands replace the engine dependencies. Choose one, stop active services
 - Store only non-sensitive, reusable preferences. Filters are not a guarantee. A client can send recalled data to its model provider. Deletion does not erase chat history. Never store credentials, transcripts or project-specific content.
 - Run tests serially. They use synthetic records in `demo/`, `audit-run/` or memory. Do not repurpose test directories for personal data. Do not commit databases, models, generated config or personal notes.
 
-**Release status:** local beta candidate. No license for the original project code has been selected yet. Third-party rights remain with their respective owners.
+**Release status:** public beta. No license for the original project code has been selected yet. Third-party rights remain with their respective owners.

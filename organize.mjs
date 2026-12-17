@@ -5,7 +5,7 @@ import {openStore,write} from './store.mjs';
 import {matches,infer,unsafe} from './semantic.mjs';
 
 const missing=`SELECT a.name,a.value,a.updated FROM active a LEFT JOIN tags t USING(name)
-  WHERE t.name IS NULL ORDER BY a.updated DESC,a.name`;
+  WHERE t.name IS NULL AND length(a.value)<=240 ORDER BY a.updated DESC,a.name`;
 const pick=db=>db.prepare(missing).all().find(r=>!unsafe(r.name+r.value));
 const brief=({name,value})=>({name,value});
 
@@ -13,7 +13,7 @@ export async function organizeOne(db,classify=infer){
   const item=pick(db);
   if(!item)return 'empty';
   const ranked=await matches(db,item.name+'：'+item.value);
-  const peer=ranked.filter(r=>r.name!==item.name && r.score>=0.55).sort((a,b)=>b.score-a.score)[0];
+  const peer=ranked.filter(r=>r.name!==item.name && r.value.length<=240 && r.score>=0.55).sort((a,b)=>b.score-a.score)[0];
   const {topic,relation}=classify({classify:brief(item),peer:peer?brief(peer):null});
   const label=item.name.match(/配乐|分镜|人物|视频|小说|剧本|插画|文件|回复|编程|办公|生活/)?.[0]??topic;
   return write(db,()=>{
