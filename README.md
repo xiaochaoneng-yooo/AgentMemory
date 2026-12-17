@@ -1,10 +1,10 @@
 # AgentMemory
 
-**Local shared preferences for MCP clients · v0.1.0-beta.2** | [简体中文](README.zh-CN.md)
+**Local shared preferences for MCP clients · v0.1.0-beta.3** | [简体中文](README.zh-CN.md) | [AI 接入指南](AI接入.md)
 
 Keep reusable preferences in a local SQLite database. One client can propose “lead with the conclusion, except for retrospectives”; after review, another client using the same installation can retrieve it. Project notes stay separate. The optional semantic engine and panel are Chinese-first.
 
-## Upgrading from beta.1
+## Upgrading from beta.1 or beta.2
 
 Stop all clients, workers and the panel, then back up the entire old installation. Set up the new version in a fresh folder. Copy the complete old `data/` directory into it without overwriting another database. To reuse verified weights, copy `models/` and run the optional setup again. Check the panel before repointing and restarting your clients. Never run both versions against the same database. Roll back with the original backup.
 
@@ -24,7 +24,20 @@ Visit `http://127.0.0.1:17864` for fictional in-memory examples. Stop with Ctrl+
 
 ## Use from an agent
 
-Run `node scripts/config.mjs` to print a local stdio configuration. Merge its **one server** into a trusted client's configuration; do not replace the whole file. For clients with separate fields, use the printed command and argument list. Use the same installation directory in every client. Never publish this machine-specific output.
+Ask your agent to read [AI接入.md](AI接入.md) in the installation directory and verify the connection inside your client. The 24 profiles include version variants and generic templates, not 24 independently verified apps.
+
+```sh
+node adapters/link.mjs list
+node adapters/link.mjs doctor
+node adapters/link.mjs show cursor
+node adapters/link.mjs plan cursor
+```
+
+These commands do not edit client settings. `doctor` opens or initializes the installation's database. After reviewing the target, use `node adapters/link.mjs install cursor --apply` only with permission. Use `--file` for non-default paths. Default `review` offers `recall`, `memory_status` and `suggest_memory`; `--mode read` omits suggestions. Only `--mode full` enables direct writes and deletion through the compact tool. Do not add `shared-memory` alongside legacy `agent-memory`. Existing permissions and hook settings do not change automatically. The restricted modes cannot be combined with project binding or the Codex hook.
+
+For CLI-only agents, pipe a JSON action to `node adapters/link.mjs call`. For trusted local backends only, `node adapters/http.mjs read` supports authenticated loopback Streamable HTTP, SSE and [REST](adapters/openapi.json). Supply `AGENT_MEMORY_HTTP_TOKEN` securely as 32 random bytes encoded as hex; never expose this service publicly. No listener or hook is installed by default. Run `npm run test:adapters` for isolated protocol tests.
+
+The legacy `node scripts/config.mjs` prints a **full-access** local stdio configuration. Use the same installation directory in every client. Never publish this machine-specific output.
 
 The compact server exposes `memory`. Example arguments:
 
@@ -55,7 +68,7 @@ These commands replace the engine dependencies. Choose one, stop active services
 
 ## Data boundaries
 
-- `data/preferences.sqlite` is plaintext. All clients of the same server installation can read and change shared preferences. The local panel has no login. Do not expose it on a network.
+- `data/preferences.sqlite` is plaintext. Tool restrictions do not sandbox clients with local shell or file access. The local panel has no login. Do not expose it on a network.
 - Store only non-sensitive, reusable preferences. Filters are not a guarantee. A client can send recalled data to its model provider. Deletion does not erase chat history. Never store credentials, transcripts or project-specific content.
 - Run tests serially. They use synthetic records in `demo/`, `audit-run/` or memory. Do not repurpose test directories for personal data. Do not commit databases, models, generated config or personal notes.
 
